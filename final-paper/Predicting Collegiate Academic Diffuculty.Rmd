@@ -1,0 +1,593 @@
+---
+title: 'Predicting Collegiate Academic Difficulty'
+output: 
+ pdf_document:
+  number_sections: true
+header-includes:
+- \usepackage{caption}
+- \captionsetup[figure]{labelformat=empty}
+    
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, 
+                      message = FALSE, 
+                      warning = FALSE)
+```
+
+```{r, echo=FALSE, message=FALSE}
+library(readxl)
+library(xtable)
+library(knitr)
+library(Hmisc)
+library(varhandle)
+library(MASS)
+library(qwraps2)
+library(sure)
+```
+
+```{r,echo=FALSE}
+Just_data_we_need <- read_excel("/Users/zachschuler/Documents/Studies/Metrics/Research paper/Just data we need.xlsx")
+Just_data_we_need$`Standardized test (New Sat) (without Formula` <- gsub("N/A",NA,Just_data_we_need$`Standardized test (New Sat) (without Formula`)
+Just_data_we_need <- na.omit(Just_data_we_need)
+```
+
+```{r,echo=FALSE}
+
+#Data cleaning
+    #Data Cleaning for training data
+
+Just_data_we_need$LAT <- as.numeric(Just_data_we_need$LAT)
+
+```
+\begin{centering}
+
+Zachary Schuler
+
+Saint Vincent College: EC-360
+
+\end{centering}
+
+
+
+# Introduction
+
+  With the rise of college attendance, a collegiate education has become expected for most people graduating high school. With this expectation in mind, colleges now have the difficult role of mainting retention rates and helping to ensure that their students graduate. This paper explores the idea that socioeconomic, demographic, and academic proficiency standards can predict the level of academic difficulty that students will face over their college career. This paper utilizes data from a small liberal arts college to develop a model which aims to predict a student's level of academic difficulty. 
+  
+  Section 2 will review the relevant literature. The literature in the field of academic retention will be reviewed in order to select previously identified signifcant factors in academic success prediction. Section 3 will contain an explanation and justification of the models used. Section 4 will contain a breakdown of the data used to train and test the model. Section 5 will contain the results of the models, including coefficient/intercepts of the model, assumptions of the model, and a residual analysis. Section 6 will contain the conclusion and a summary of the experiment's outcome.
+
+# Literature Review
+  Academic retention is a widely studied field. One such study which summarizes much of the standard knowledge of the field is Princiotta et al, a meta-study on the factors that determine academic retention rates for a 4-year college degree.  The paper reports that first generation students are more likely to struggle with post-secondary education completion. In terms of socioeconomic status, the paper states that there is a positive correlation between post-secondary education completion and socioeconomic status. The paper sites three other sources that state that a family's income alone can be used as a strong predictor for post-secondary completion among national data. 
+  
+  Princiotta et al. (2014) states that race is a significant factor of post-secondary success. The study mentions research done by Liu (2012), which states: “a smaller proportion of Latino students than Whites immediately enroll in college after high school, and just 36 percent of first-time, full-time Latino students finish a degree within six years, compared with 71 percent of White students." When considering African American students, the study notes that African American sudents have a much lower rate of post-secondary completion. Post-secondary completion is even lower for Black athletes. The paper also notes a study from Boardman et al. (2012), which finds that “in another study of those who attended college, being Black or Hispanic was a positive predictor of completion after controlling for academic preparation and socioeconomic status.” Yet, the author's ideas on race and post-secondary success can be summed up through the findings of Adelman (1999), which states that "findings from one older study showed no independent effect associated with race." While there are many studies that indicate that a student's race has a signicant impact on post-secodary educational completion, this paper suggests that race itself might not be a sigificant variable. Rather, a student's race could be correlated with another significant but unknown variable.
+  
+  Another meta-study of the field is DeAngelo et al. (2011). In addition to supporting the claims of Princiotta et al. (2014), this paper offers many visualizations of post-secondary completion rates for various demographics. One such visualization is figure 1, which displays weighted 6-year degree attainment rates by ethnicity and generation. 
+  
+  ![Figure 1: Weighted 6-year Degree Attainment Rates by Ethnicity and Family Education Attainment -DeAngelo et al (2011)](/Users/zachschuler/Documents/Studies/Metrics/ReportImages/DemoGraph.png){ width=50% }
+
+
+  In addition, DeAngelo et al. (2011) also creates several models for predicting degree completing rates for a student. All models are created using data from first-time, full-time, students at non-profit institutions. The first model is a series of logistic regressions predicting 4, 5 and 6-year degree completion using student and institutional variables as well as standardized test scores. The second model is similar to the first except the researchers excluded standardized test scores. The last model is a series of logistic equations which predict 4, 5 and 6-year degree completion based on institution type. In the models, the researchers used both ACT and SAT scores for variables of academic preparedness. The ACT scores were converted to SAT scores using the conversion table provided by the collegeboard, a method that will later be used in my data cleaning process.
+    
+  Another relevant paper in the field is by Jencks and  Phillips (1998). This paper discusses the racial differences of standardized test scores between African American and White students. The paper finds that “African Americans score lower than European Americans on vocabulary, reading, math tests, as well as on tests that claim to measure scholastic aptitude and intelligence.” The paper also finds that “the typical American Black still scores below 75 percent of American Whites on almost every standardized test.” This paper shows that there is a chance for significant multicollinearity in the planned model, as race and standardized test scores are most likely highly correlated.
+  
+  The model developed to answer the research question is a multivariate proportional-odds logistic model as specified in *Regression Models for Ordinal Data* by McCullah (1980). The model works by modeling Y as an ordinal, categorical response that takes a value 1, 2, ..., k. The goal is to create a regression equation in which the formula's output gives the log odds of falling into or below category *j* vs falling above the category *j*. When I break each response category, *j*, into its own equation, the resulting equation is:$$L_j = \alpha_j + \beta_{j,1} X_1 + \beta_{j,2} X_2 + [...] + \beta_{j,i} X_i.$$  In the above model, $L_j$ = $log(\frac{P(Y \leq j)}{P(Y > j)})$. Here, $\alpha_j$ is the intercept for the individual regression equation, $X_i$ refers to the $i^{th}$ variable, and each $\beta_{j,i}$ represent the $j^{th}$ equation's coefficient for the $i^{th}$ variable. The goal of a proportional odds logstic regression is to transform each of these *j* equations into a single equation and in order to do this, the *j* individual regressions must pass the proportional-odds assumption. The proportional odds assumption is defined in the results section and its validity for this model is testing in the appendix.
+  
+# Model
+  The model used in this paper is a proportional odds model which uses race, gross family income, first generation status, gender, standardized test scores, and academic cohort to predict the greatest level of academic trouble a student will face. Literature in the area of post-secondary academic completion indicates that race, gender, and gross family income are significant variables in determining the rates of college graduation. Therefore, I postulate that these variables will also have an effect on the academic difficulty not resulting in dismissal (a level of academic trouble later defined as a level 1 and 2). Standardized test scores are a simple measure of academic preparedness and as such, will be useful in the predictions. Lastly, I included an academic cohort variable to account for the timing element inherently present in the data set. As will be shown, the data set consists of cross-sectional data on students of varying academic years. As the model attempts to predict outcomes over the remainder of a student's time in college, the amount of time a student has left is dependent on his or her academic year. As such, the academic cohort variable represents a crude measure of this information. Note that this model was only trained on non-transfer students who started in the fall semester and as such, can only used for prediction with non-transfer students who have started in the fall.
+ 
+  While it is not the primary goal of the paper, the use of a proportional odds model prompts the question of the very nature of academic difficulty. The outcome variable, level of academic trouble, has a distinct split between levels 2 and 3. When transitioning to a level of academic trouble (LAT) of 3, the student is academically dismissed from Saint Vincent College. If the proportional odds assumption holds for this model, it would show that the effect a varible has on a struggling enrolled student would be equal to the effect a variable has on an expelled student, one who did not finish college. Put plainly, validity of the proportional odds assumption in this case would show that variables used to predict post-secondary education completion can also be used to predict the degree to which a student would struggle while in college. 
+
+  The proportional odds model was constructed using the R package MASS (version 7.3-51.5), speficially the "polr" function. The predicted model will be of the form $$log(\frac{P(Y \leq j)}{P(Y > j)}) = \alpha_j+\beta_1*2016+\beta_2 *2017 +\beta_3*2018 +\beta_4*FirstGen+\beta_5*AGI+\beta_6*Gender$$ $$+\beta_7*Asian+\beta_8*(Black/African American)+\beta_9*(Hawaiian/Pacific Islander)+\beta_{10}*(Hispanic/Latino)$$
+$$+\beta_{11}*(Two Or More Races)+\beta_{12}*Unknown+\beta_{13}*White+\beta_{14}*(Standardized Test Scores)$$
+where j=(1,2,3)
+
+  
+  
+# Data
+
+  The data for this model comes from the Saint Vincent College Opportunity Program, a program geared towards helping students whose indicators show that they are at a high risk for academic trouble. The data comes from students' college applications and as such, is very reliable. The data set consists of a subsection of the data source spanning from the years 2015 to 2018. Each observation is a student, with 1925 observations in total. While there are many variables in the data source, I will only use a few of the variables in my model. While the data source had 1925 observations, many were removed due to incompleteness. The data set used for the remainder of this paper contains 1585 observations.
+
+  The first variable in the data set is STA_FED_COHORT_GROUP, a variable that notes the year a student started at Saint Vincent College as well as information about whether or not they were a transfer student. It is useful to note that an freshman application and a transfer application require different information and as a result, the dataset is missing data for students who have transfered into the college. Due to transfer student's missing data, I decided to remove transfer students from the data set. The resulting students have four different values for the STA_FED_COHORT_GROUP variable: "2015F," "2016F," "2017F," and "2018F." Each of these options represents a student who began school in the fall and the year refers to when they began college. Below is a graph showing the distribution of start years for the data set. As shown in figure 2, there is a nearly even representation of cohorts in the data set.
+
+```{r,echo=FALSE}
+slices <- c(length(which(Just_data_we_need$STA_FED_COHORT_GROUP=="2015F")), length(which(Just_data_we_need$STA_FED_COHORT_GROUP=="2016F")),length(which(Just_data_we_need$STA_FED_COHORT_GROUP=="2017F")), length(which(Just_data_we_need$STA_FED_COHORT_GROUP=="2018F")))
+
+kableshit1 <- data.frame(
+  Cohort = c("2015F", "2016F", "2017F", "2018F"),
+  Length = c(length(which(Just_data_we_need$STA_FED_COHORT_GROUP=="2015F")), length(which(Just_data_we_need$STA_FED_COHORT_GROUP=="2016F")),length(which(Just_data_we_need$STA_FED_COHORT_GROUP=="2017F")), length(which(Just_data_we_need$STA_FED_COHORT_GROUP=="2018F")))
+)
+
+lbls<-c("2015F", "2016F", "2017F", "2018F")
+pct <- round(slices/length(Just_data_we_need$STA_FED_COHORT_GROUP)*100)
+lbls <- paste(lbls, pct) # add percents to labels
+lbls <- paste(lbls,"%",sep="") # ad % to labels
+pie(slices,labels = lbls, col=rainbow(length(lbls)),
+   main="Figure 2: Distribution of Cohort Values in the Data Set")
+```
+
+  The next variable is the FirstGen variable. FirstGen is a binary variable describing whether or not the student is a first generation college student. The variable will take a value of 1 if an observation is a first generation college student and a 0 if he or she is not. Out of the 1585 observations, 667 (42%) are first generation college students.
+```{r, echo=FALSE}
+#Data cleaning
+Just_data_we_need$FirstGen[is.na(Just_data_we_need$FirstGen)] <- 0
+
+#Percentage of students that are not first generation
+#length(which(Just_data_we_need$FirstGen == 0))
+
+#Percentage of students that are  first generation
+#length(which(Just_data_we_need$FirstGen == 1))/1586*100
+```
+
+  The next variable is IFAF_P_AGI, which each student's family average income in U.S. Dollars. While the following values are in dollars, the variable was scaled to ten thousands of dollars for the sake of model training. This variable is used to represent the socioeconomic status of the students. One interesting thing to note is that this variable can receive negative values. There is a large amount of variation in the data with values spanning from (-90,000 dollars, 851,132 dollars). Figure 3 shows the distribution of the student's gross family income within the data set. The data follows a relatively normal distribution with a positive skew. The median family gross income is 90,768 dollars and the mean gross family income is 105,730 dollars. 
+  
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+#Data cleaning
+Just_data_we_need$IFAF_P_AGI <- gsub(",", "", Just_data_we_need$IFAF_P_AGI)
+ Just_data_we_need$IFAF_P_AGI <- as.numeric(Just_data_we_need$IFAF_P_AGI) 
+ 
+ #Graph showing the distribution of Family Gross Income
+ hist(Just_data_we_need$IFAF_P_AGI, 
+     main="Figure 3", 
+     xlab="Distribution of Family's Average Income for Students (in Dollars)", 
+     xlim = c(0,500000),
+     border="black", 
+     las=1, 
+     breaks=40)
+ 
+ #Summary Statistics for Family's income
+#xtable(summary(Just_data_we_need$IFAF_P_AGI))
+```
+
+  The next variable is the gender of the student. From the 1585 variables, approximately 55.6% are male and 44.4% are female.
+
+```{r, echo=FALSE}
+
+#data cleaning
+Just_data_we_need$GENDER <- gsub("m", "M", Just_data_we_need$GENDER)
+Just_data_we_need$GENDER <- gsub("f", "F", Just_data_we_need$GENDER)
+
+#percentage of students that are male
+#length(which(Just_data_we_need$GENDER == "M")) /1586 * 100
+
+#percentage of students that are female
+#length(which(Just_data_we_need$GENDER == "F")) / 1586 * 100
+
+```
+
+  Another variable is RACE_ETHNIC_DESC. This variable shows the race of the student. There are nine possible option. While seven of the nine are possible races, there are two options, "Unknown" and "Non-Resident Alien," which offer no real information on the race of the student. As "Non-Resident Alien" refers to exchange students, observations of that race were removed from the data set. The breakdown of the race of the students is listed in table 1.
+
+```{r, echo=FALSE}
+#Data cleaning
+Just_data_we_need$RACE_ETHNIC_DESC <- gsub("Two or more races", "Two or More Races", Just_data_we_need$RACE_ETHNIC_DESC)
+Just_data_we_need$RACE_ETHNIC_DESC <- gsub("Non-resident alien", "Non-Resident Alien", Just_data_we_need$RACE_ETHNIC_DESC)
+
+RaceTableSet <- data.frame(
+  
+  Race = c("American Indian" , "Asian" , "Black or African American" , "Hispanic/Latino" , "Hawaiian/Pacific Islander" , "Two or More Races" , "Unknown", "White"),
+  
+  NumberOfObservations= c(length(which(Just_data_we_need$RACE_ETHNIC_DESC == "American Indian"))  , length(which(Just_data_we_need$RACE_ETHNIC_DESC == "Asian"))  , length(which(Just_data_we_need$RACE_ETHNIC_DESC == "Black or African American"))  , length(which(Just_data_we_need$RACE_ETHNIC_DESC == "Hispanic/Latino"))  , length(which(Just_data_we_need$RACE_ETHNIC_DESC == "Hawaiian/Pacific Islander"))  , length(which(Just_data_we_need$RACE_ETHNIC_DESC == "Two or More Races"))  , length(which(Just_data_we_need$RACE_ETHNIC_DESC == "Unknown")) , length(which(Just_data_we_need$RACE_ETHNIC_DESC == "White")) ),
+  
+Percentages= c(length(which(Just_data_we_need$RACE_ETHNIC_DESC == "American Indian"))/ 1586 * 100  , length(which(Just_data_we_need$RACE_ETHNIC_DESC == "Asian"))/ 1586 * 100  , length(which(Just_data_we_need$RACE_ETHNIC_DESC == "Black or African American"))/ 1586 * 100  , length(which(Just_data_we_need$RACE_ETHNIC_DESC == "Hispanic/Latino"))/ 1586 * 100  , length(which(Just_data_we_need$RACE_ETHNIC_DESC == "Hawaiian/Pacific Islander"))/ 1586 * 100  , length(which(Just_data_we_need$RACE_ETHNIC_DESC == "Two or More Races"))/ 1586 * 100  , length(which(Just_data_we_need$RACE_ETHNIC_DESC == "Unknown"))/ 1586 * 100 , length(which(Just_data_we_need$RACE_ETHNIC_DESC == "White"))/ 1586 * 100 )
+
+)
+
+
+kable(RaceTableSet, col.names = c("Race", "Number of Observations", "Percentages"),caption = "Frequency of Ethnicities within the Data Set"  )
+
+
+```
+
+  The last dependent variable is standardized test score. For students entering college, two main standardized tests are available: the ACT and the SAT. Around the year 2016, the college board implemented a new SAT test. This new test came with a different format and a different grading scale. In the original data set, there were 3 different variables for standardized test: ACT, old SAT, and new SAT. I chose to standardize these three variables in the grading scale of the new SAT. To convert the ACT scores to the new SAT scale, I simply used the comparison chart that the college board provided. I followed a similar process to convert the old SAT scores to new SAT scores. One problem in converting the old SAT scores was the fact that the conversion chart did not provide a comparison for every value of the old SAT. To solve this problem, I rounded down those old SAT scores which did not have a comparison, so that they could be properly converted. Located in figure 4 is the distribution of standardized test scores within the data set.
+
+```{r,echo=FALSE}
+#data cleaning
+Just_data_we_need$`Standardized test (New Sat) (without Formula` <- as.numeric(Just_data_we_need$`Standardized test (New Sat) (without Formula`) 
+
+#distribution of Student's test scores
+
+hist(Just_data_we_need$`Standardized test (New Sat) (without Formula`, 
+     main="Figure 4", 
+     xlab="Distribution of Student's Standardized Test Scores", 
+     border="black", 
+     las=1, 
+     breaks=25)
+
+```
+
+  The new SAT grading scale assigns students a score bewteen 400 and 1600. The full summary statistics are located in table 2. In the data set, the scores follow a roughly normal distribution with a very slight positive skew, as seen in figure 4.
+
+```{r,echo=FALSE}
+shit <-data.frame(
+  x= c(summary(Just_data_we_need$`Standardized test (New Sat) (without Formula`)[1],summary(Just_data_we_need$`Standardized test (New Sat) (without Formula`)[2], summary(Just_data_we_need$`Standardized test (New Sat) (without Formula`)[3],summary(Just_data_we_need$`Standardized test (New Sat) (without Formula`)[4],summary(Just_data_we_need$`Standardized test (New Sat) (without Formula`)[5],summary(Just_data_we_need$`Standardized test (New Sat) (without Formula`)[6])
+)
+
+#summary of the standardized test variable
+STStable <- kable(shit, col.names = c("Standardized Test Scores"), caption ="Summary Satistics for Standardized Test Scores",digits=0)
+STStable
+```
+
+  The last variablein the data set is a variable that shows the level of academic trouble a student has faced while in college. This variable was not present in the original data set. Instead, there were three other variables that were combined into this ordinal variable. The first was the binary variable "academic probation for only one semesters." This variable receives a value of 1 if the student had been on academic probation for only one semester. Located in the appendix is the criteria for a student to be placed on academic probation. The second variable was "academic probation for two or more semester." Much like the first, this binary variable takes a value of 1 if the student was on probation for 2 or more semesters. The third variable showed the status of the student as of the date 9/26/19. The student is assigned the value of: enrolled, withdrawn, graduated, deceased, or academically dismissed. 
+
+  From these three variables, an ordinal scale was crafted to show the varying degree to which a student is facing academic trouble. The level of academic trouble variable (LAT) gets assigned a 0 if the student have never been on academic probation and have not been academically dismissed. The observation would receive a 1 for being on probation for only one semester and a 2 if he or she had been on probation for 2 or more semesters. If the student has been academically dismissed, he or she would receive a value of 3. As LAT is ordinal, the variable is trying to show the greatest level to which a student has struggled. To ensure this idea, the LAT records the indicator that shows the highest level of academic difficulty. If a student has been on academic probation for 1 semester before being academically dismissed, that student would receive a value of 3, as academic dismissal is a better indicator of the level of academic trouble. The summary statistics for the LAT variable within the data set is located in table 3.
+
+```{r, echo=FALSE}
+PE <- c(length(which(Just_data_we_need$LAT == 0)) / 1585*100,length(which(Just_data_we_need$LAT == 1)) / 1585*100,length(which(Just_data_we_need$LAT == 2)) / 1585*100,length(which(Just_data_we_need$LAT == 3)) / 1585*100)
+
+DF = data.frame(
+  labels= c("0", "1", "2", "3"),
+  LAT = c(length(which(Just_data_we_need$LAT == 0)) / 1585*100,length(which(Just_data_we_need$LAT == 1)) / 1585*100,length(which(Just_data_we_need$LAT == 2)) / 1585*100,length(which(Just_data_we_need$LAT == 3)) / 1585*100)
+
+)
+
+
+LABLS<-c("0", "1", "2", "3")
+
+kable(DF, col.names = c("Level of Academic Trouble","Percentage Present in DataSet"), caption="Summary Statistics for Level of Academic Trouble", digits=2)
+
+```
+
+  While the above summary statistics represent the data set as a whole, the data set was partitoned into two parts: training and testing set. Partition of the data was done loosely based on student identification number, a variable uncorrelated with any of the other variables. The data was partitioned in a way to ensure a balance of all variables and their possible values withi the sets. Additional information regarding the partioning of the data set is located in the appendix in tables 5 through 11.
+```{r,echo=FALSE, message=FALSE}
+trainingdata <- read_excel("/Users/zachschuler/Documents/Studies/Metrics/Research paper/trainingdata.xlsx")
+#Data Cleaning for training data
+trainingdata <- trainingdata[-1] #removes student ID
+trainingdata$FirstGen[is.na(trainingdata$FirstGen)] <- 0
+trainingdata$IFAF_P_AGI <- gsub(",", "", trainingdata$IFAF_P_AGI)
+trainingdata$IFAF_P_AGI <- as.numeric(trainingdata$IFAF_P_AGI) 
+trainingdata$GENDER <- gsub("m", "M", trainingdata$GENDER)
+trainingdata$GENDER <- gsub("f", "F", trainingdata$GENDER)
+trainingdata$RACE_ETHNIC_DESC <- gsub("Two or more races", "Two or More Races", trainingdata$RACE_ETHNIC_DESC)
+trainingdata$RACE_ETHNIC_DESC <- gsub("Non-resident alien", "Non-Resident Alien", trainingdata$RACE_ETHNIC_DESC)
+#trainingdata$RACE_ETHNIC_DESC <- gsub(" ", "", trainingdata$RACE_ETHNIC_DESC)
+trainingdata$STS <- as.numeric(trainingdata$STS) 
+trainingdata <-subset(trainingdata, RACE_ETHNIC_DESC!="Non-Resident Alien")
+trainingdata <-na.omit(trainingdata)
+#removes transfers
+traininglabels <- c(trainingdata$LAT)
+#trainingdata <- trainingdata[,-ncol(trainingdata)]
+#Makes dummys
+DummyRace <-to.dummy(trainingdata$RACE_ETHNIC_DESC, "Race")
+DummyGender <- to.dummy(trainingdata$GENDER, "Gender")
+DummyCohort <-to.dummy(trainingdata$STA_FED_COHORT_GROUP, "Cohort")
+TrainSet = data.frame("2016F" = DummyCohort[,2],
+                      "2017F" = DummyCohort[,3],
+                      "2018F" = DummyCohort[,4],
+                      FirstGen = trainingdata[2],
+                      IFAF_P_AGI=trainingdata[,3],
+                      GENDER= DummyGender[,2],
+                      Race.NativeAmerican=DummyRace[,1],
+                      Race.Asain= DummyRace[,2],
+                      Race.Black = DummyRace[,3], 
+                      Race.Hawaiian = DummyRace[,4],
+                      Race.Hispanic = DummyRace[,5],
+                      Race.Two = DummyRace[,7],
+                      Race.Unknown = DummyRace[,6]+DummyRace[,8],
+                      STS = trainingdata[6])
+
+
+testingdata <- read_excel("/Users/zachschuler/Documents/Studies/Metrics/Research paper/testingdata.xlsx")
+#Data Cleaning for training data
+testingdata <- testingdata[-1]#removes id
+testingdata$FirstGen[is.na(testingdata$FirstGen)] <- 0
+testingdata$IFAF_P_AGI <- gsub(",", "", testingdata$IFAF_P_AGI)
+testingdata$IFAF_P_AGI <- as.numeric(testingdata$IFAF_P_AGI) 
+testingdata$GENDER <- gsub("m", "M", testingdata$GENDER)
+testingdata$GENDER <- gsub("f", "F", testingdata$GENDER)
+testingdata$RACE_ETHNIC_DESC <- gsub("Two or more races", "Two or More Races", testingdata$RACE_ETHNIC_DESC)
+testingdata$RACE_ETHNIC_DESC <- gsub("Non-resident alien", "Non-Resident Alien", testingdata$RACE_ETHNIC_DESC)
+testingdata$STS <- as.numeric(testingdata$STS) 
+testingdata <-subset(testingdata, RACE_ETHNIC_DESC!="Non-Resident Alien")
+testingdata <-na.omit(testingdata)
+
+testinglabels <- c(testingdata$LAT)
+
+trainingdata$IFAF_P_AGI <- trainingdata$IFAF_P_AGI/10000
+testingdata$IFAF_P_AGI <- testingdata$IFAF_P_AGI/10000
+
+
+DummyRaceTest <-to.dummy(testingdata$RACE_ETHNIC_DESC, "Race")
+DummyGenderTest <- to.dummy(testingdata$GENDER, "Gender")
+DummyCohortTest <-to.dummy(testingdata$STA_FED_COHORT_GROUP, "Cohort")
+
+TestSet = data.frame("2016F" = DummyCohortTest[,2],
+                     "2017F" = DummyCohortTest[,3],
+                     "2018F" = DummyCohortTest[,4],
+                     FirstGen = testingdata[2],
+                     IFAF_P_AGI=testingdata[,3],
+                     GENDER= DummyGenderTest[,2],
+                     Race.NativeAmerican=DummyRaceTest[,1],
+                     Race.Asain= DummyRaceTest[,2],
+                     Race.Black = DummyRaceTest[,3], 
+                     Race.Hawaiian = DummyRaceTest[,4],
+                     Race.Hispanic = DummyRaceTest[,5],
+                     Race.Two = DummyRaceTest[,6],
+                     Race.Unknown = DummyRaceTest[,7],
+                     STS = testingdata[6])
+
+
+```
+
+\break
+
+# Results
+  The coefficient and intercepts of the model are located in table 4.Female, 2015, and Native American are respectively used as baselines for the categorical variables gender, cohort, and race. In computing the proportional odds model, the MASS package automatically outputs the values, standard error, and test statistic. As the coefficient follow a normal distribution, the test statistics were compared against critical values from a normal distribution to gather a p-value. The coefficient for 2016, 2018, AGI, Male, Asian, Hawaiian/Pacific Islander, White, and standardized test scores are significant at 95% confidence. In addition, the three intercepts "0|1," "1|2," and "2|3" are significant at 99% confidence.
+
+  To understand and interpret the model summary, remember the formulation of the proportional odds model in its abstract form, $log(\frac{P(Y \leq j)}{P(Y > j)}) = \alpha_j + \beta_{j,1} X_1 + \beta_{j,2} X_2 + [...] + \beta_{j,i} X_i$. The intercepts refer to $\alpha_j$. The coefficient are represented by the $\beta$s. To interpret the coefficient, first remember that the output of a proportional odds model describes log odds. For binary variables such as "male," the log odds of being at or above a level vs being below the level would be increased by 0.773231 if the observation is a male, ceteris parabis. Notice that since the log odds are increasing for being at or above a certain level, a positive coefficient is predicted for raise the predicted LAT for that variable. For continuous variables, such as agi, a one dollar increase in average gross income is predicted to increase the log odds by -0.0172731. In other words, as income increases, the predicted LAT decreases. A few variables have incredible economic significance, such as Hawaiian/Pacific Islander and Asian, which decrease the log odds by 4.1133796 and 1.2521968, respectively.
+```{r,echo=FALSE}
+
+POLRMODEL <- polr(as.factor(LAT) ~STA_FED_COHORT_GROUP +FirstGen+ IFAF_P_AGI+GENDER+RACE_ETHNIC_DESC+ STS, data = trainingdata, Hess = TRUE)
+```
+
+```{r,echo=FALSE}
+summary_table <- coef(summary(POLRMODEL))
+pval <- pnorm(abs(summary_table[, "t value"]),lower.tail = FALSE)* 2
+summary_table <- cbind(summary_table, "p value" = round(pval,3))
+kable(summary_table,caption ="Model Summary")
+```
+
+  The predicting capacity of the model was tested by attempting to predict the LAT of observations in the testing set. The model corretly predicted 400 of the 494 observations in the testing set, yielding a prediction accuracy of 80%.
+```{r,echo=FALSE}
+#accuracy
+Results <-predict(POLRMODEL, testingdata)
+#accuracy <- sum(Results==testinglabels)/nrow(testingdata)
+```
+
+
+  In order to be a valid model, the proportional odds assumption must be verified. The proportional odds assumption states that the equation $L_j = \alpha_j + \beta_{j,1} X_1 + \beta_{j,2} X_2 + [...] + \beta_{j,i} X_i$ , $\beta_{j,i}$ is independent of *j* and therefore the coefficient for the $i^{th}$ variable should be the same in each of the *j* regressions. The validity of the proportional odds assumption is assessed in the appendix.  
+
+  The following residual analysis is done using a residual design by Liu and Zhang (2018). As the outcome variable is not only categorical but ordinal, the ordinal nature of the dependent variable provides useful information that the choice of residual should capture. The ordinality allow a degree of severity to be observed for wrong predictions. For example, predicting a LAT of 0 when the answer is 1 is comparatively better than predicting a LAT of 0 when in reality, the observation has a LAT of 3. The residual defined by Liu and Zhang (2018) is continuous, allowing the degree to which the predicted value varies from actual value to be tested. In adition to continuity, the surrogate residual also has other pleasureable qualities. Liu and Zhang (2018) showed that if the specified regression model agrees with the population model then: 
+
+1) E(R|X) = 0
+2) Var(R|X) is a constant, not depending on X
+
+As shown in figure 5, the residual seems to be symmetric around zero. Figures 6 and 7 show the residual plotted against gross family income and standardized test scores, respectively. Analyzing these plots show that there is heteroskadacity present in the data, as the variance of the residuals decreases for observations farther away from the mean. As a result of this heteroskedacity, the model may be misspecified in some way.
+
+
+```{r,echo=FALSE}
+res <-resids(POLRMODEL)
+
+ hist(res, 
+     main="Figure 5", 
+     xlab="Distribution of Residuals", 
+     xlim = c(-8,7),
+     border="black", 
+     las=1, 
+     breaks=20)
+```
+
+
+```{r,echo=FALSE}
+res <-resids(POLRMODEL)
+
+#RESPLOT
+
+
+plot(trainingdata$IFAF_P_AGI, res, main="Figure 6", ylab ="Residuals")
+
+
+plot(trainingdata$STS, res, main="Figure 7", ylab ="Residuals")
+```
+
+\break
+
+# Conclusion
+  In answering the research question of whether socioeconomic, demographic, and academic profeciency standards can predict the level of academic difficulty that a student will face over their college career, I developed a proportional odds model using data from Saint Vincent College. As the model has a tentative prediction accuracy of 80% on observations from the same source as the training data, I would say that yes, it is possible to predict the level of academic difficulty that a student will face over their college career from socioeconomic, demographic, and academic profeciency standards. 
+
+  While the produced model does well in prediction, it is lacking in several ways. The first limitation of the model is the proportional odds assumption. While the model does a fairly decent job at meeting the proportional odds assumption, the assumption is very strict and as such, any modeling technique relying on the proportional odds assumption is liable to fail it. The next limitation is interpretation of the coefficient. As the model used relies on log odds, interpretation is not as clear as other OLS type models. Clearer interpretation of the coefficient would allow for a better understanding of the underlying mechanics of determining a students level of academic trouble. In addition, the model was created using only data from one college. The policies of Saint Vincent College may be biased towards one demographic. As such, one must be careful not to extrapolate the results to all collegiate students. A final limitation is the includion of the cohort variable. As the cohort variable is used to capture the time element, a better variable could have been used to train the model. A variable such as "class year" (Freshman, Sophmore, etc.) could replace cohort and effectively capture the necessary information and allow the model better predictive capacities for future use.
+
+  One avenue for continuting research would be to attempt to utilize algorithms in machine learning to model this ordinal variable. Ideas developed in papers, such as Frank and Hall(2001), use decision tree learners to predict binary outcomes within outcome groups. Much like how a proportional odds model uses logistic regression to predict if an observation is at/above or below a certain outcome, the procedure developed by Frank and Hall (2001) imitates this process using decision trees. Using a model such as this could possibly yield a better prediction rate; yet, it would be even less interpretable than the current model.
+
+  Another avenue for continuing research would be using a more diverse sample. As the current model is trained only on data from Saint Vincent College, the model is only effective at predicting the level of academic trouble for students are Saint Vincent College.
+
+\break
+
+# References
+Adelman, C. (1999). Answers in the tool box: *Academic intensity, attendance patterns, and bachelor's degree attainment.* Retrieved from http://www2.ed.gov/pubs/Toolbox/index.html.
+
+Boardman, J. D., Alexander, K. B., Miech, R. A., MacMillan, R., & Shanahan, M. J. (2012). *The association between parent's health and the educational attainment of their children.* Social Science & Medicine, 75, 932-939.
+
+DeAngelo, L., Franke, R., Hurtado, S., Pryor, J. H., & Tran, S. (2011).
+*Completing college: Assessing graduation rates at four-year institutions*.
+
+Frank,E., Hall, M., *in European  Conference  on  MachineLearning* (Springer, 2001), pp. 145–156
+
+Princiotta, D., Lippman, L., Ryberg, R., Schmitz, H., Murphey, D., & Cooper, M. (2014). *Social Indicators Predicting Postsecondary Success*. Publication# 2014-21. Child Trends.
+
+Harrell Jr, F. E. (2015). *Regression modeling strategies: with applications to linear models, logistic and ordinal regression, and survival analysis*. Springer.
+
+Jencks, C., & Phillips, M. (1998). *The black-white test scope gap: Why it persists and what can be done*. The Brookings Review, 16(2), 24-27.
+
+Liu, D. and H. Zhang (2018). *Residuals and diagnostics for ordinal regression models: A surrogate approach.* Journal of the American Statistical Association, 1–10.
+
+McCullagh, P. (1980). *Regression models for ordinal data.* Journal of the Royal Statistical Society: Series B (Methodological), 42(2), 109-127.
+
+Saint Vincent College.(2019).*Undergraduate Bulletin 2019-20*.https://www.stvincent.edu/docs/default-source/academics/college-bulletin-2019-20.pdf?sfvrsn=a2c0b049_0
+
+\break
+
+# Appendix
+
+## Testing the Validity of the Proportional Odds Assumption
+![Figure 8: Visual Analysis of the Validity of the Proportional Odds Assumption ](/Users/zachschuler/Documents/Studies/Metrics/ReportImages/POGraph.png){ width=100% }
+  
+  
+  For sake of explanation, I will describe the process using the variable First Generation. Note that this process must be done with all variables individually. The proportional odds assumption assumes that the logits for each outcome groups are an equal distance apart. In other words, the effect a variable has must be consistent across all outcomes groups. Therefore, to test the proportional odds assumption, the effect of each variable within each of the outcome groups must be isolated. If each variable has the same effect across each of the outcome groups, then the proportional odds assumption will be met.
+
+  To test this assumption, I isolated the effect that being a first generation student has within each outcome group from the regression equation LAT >= *i* ~ FirstGen (where i is an element of LAT). This regression will predict whether an observation is experiencing a level of academic difficulty equal to or greater than *i* using the FirstGen variable. The intercept from these regression equations represents the log odds that a non first gen student has LAT >=i. In other words, the intercept represents: $ln(\frac{P(LAT \geq )i}{P(LAT<i)} )$ for all non-first generation students. In order to validate the assumption, the difference between the intercepts from one of the regressions to the next must be equal across all outcome groups, since the proportional odds assumptions requires the log odds of each outcome level to form an arithmetic sequence.  
+
+  The coefficient from the regressions can be interpreted as the effect that FirstGen has within the outcome group. As such, the value of the intercept added to the coefficient can be thought of as how the log odds changes when a student is first generation within that outcome group. To ensure the proportional odds assumption, the distance between the intercept added to the coefficient must be equal between outcome groups. That distance must also be equal to the distance between the intercepts within outcome groups.
+
+  Instead of displaying  values, I chose to represent these values graphically. Before generalizing, I will continue to use the example of FirstGen. As FirstGen is a binary variable, there are two lines below it on the graph. 
+
+  The line ‘no’ shows the intercepts for the regression equation LAT >= i ~ FirstGen, as not being a first generation student would cause the coefficient for the FirstGen variable to be multiplied by 0. Each shape on the line shows the log odds of being equal to or above a level vs being below the level. The triangle represents LAT >=1, the + represents LAT>=2, and the x represents LAT>=3. To elaborate, the-triangle for FirstGen on the no line is at -1.28929. In other words, the location of the triangle being -1.28929 on the no line signifies that $ln(\frac{P(LAT \geq )1}{P(LAT<1)} ) =-1.28929$ for all non-first generation students. Note that there is no symbol for Y>= 0 since every observation is at least at a level of 0, causing the log odds to be infinite. In order for the proportional odds assumption to be true, the distance between one symbol to the next must all be equal.  
+
+  The line ‘yes’ shows the intercept added to the coefficient from the regression equation LAT >= i ~ FirstGen at each output level. In order to pass the proportional odds assumption, each shape on the 'yes' line must not only be of equal distance apart, but must equal the distances set by the shapes on the ‘no’ line. 
+
+  For continuous variables such as gross family income and standardized tests scores, the possible values are broken into bins. The distance between the shapes for each bin must be consistent for the continuous variables.
+
+  When interpreting the values of the graph, many of these variables loosely fit the assumption. Variables like 'X201F,' 'X2017F,' and 'Gender' have fairly consistent distances. For variables with consistent distances, the proportional odds assumption is validated. Yet, for some variables like 'X2018F' and 'Race.Two', the distances are unquestionably inconsistent. These are the problem variables which voilate the assumption. Ultimantly, I think that the 'Overall' logits summarize the results well. The assumption is violated, but not terribly. The proportional odds assumption is very strict, so it makes sense that the model violates the assumption. Variables that do meet the assumption, such as 'X201F,' 'X2017F,' and 'Gender,' show the legitimacy of the theoretical basis for using a model based on the proportional odds assumption.
+
+
+ 
+
+
+## What Constitutes Academic Probation at Saint Vincent College
+As the dependent variable level of academic trouble directly relates to the rules Saint Vincent College instates, it is relevant to discuss what constitutes academic probation (LAT level 1 and 2) and academic dismissal (LAT level 3). As of 2019, the Saint Vincent College bulletin states that "the College demands of every student an academic average of 2.0 at each semester grading period. If a student fails to attain this 2.0 average, or a cumulative average of 2.0, the Academic Status Committee issues a letter of academic warning." This letter of academic warning is known as academic probation.
+
+The 2019/2020 bulletin also states the following circumstances that warrent academic dismissal:
+"1. A student may be dismissed by the College administration for failing to attain a cumulative average of 2.0 by the end of the fourth semester.
+2. A student may be dismissed before the fourth semester if extraordinary academic circumstances warrant dismissal.
+3. If a student’s cumulative average falls below 2.0 in the junior or senior year, one warning letter is issued. If the required cumulative average is not attained at the end of the following semester, the student is subject to dismissal.
+4. An academically dismissed student may be readmitted to the College if he or she does acceptable remedial work. Typically, a student is required to complete two semesters of work at another institution and earn a grade point average of 2.50. Once readmitted, the student must maintain the required cumulative average at each grading period. A second dismissal is final."
+  
+
+## Partioning of the Data Set
+
+```{r,echo=FALSE}
+#Table for cohort:
+
+df.cohort = data.frame(
+  vo.cohort = c("2015","2016","2017","2018"),
+  NOTR = c(length(which(trainingdata$STA_FED_COHORT_GROUP=="2015F")), length(which(trainingdata$STA_FED_COHORT_GROUP=="2016F")),length(which(trainingdata$STA_FED_COHORT_GROUP=="2017F")),length(which(trainingdata$STA_FED_COHORT_GROUP=="2018F"))),
+  NOTS = c(length(which(testingdata$STA_FED_COHORT_GROUP=="2015F")), length(which(testingdata$STA_FED_COHORT_GROUP=="2016F")),length(which(testingdata$STA_FED_COHORT_GROUP=="2017F")),length(which(testingdata$STA_FED_COHORT_GROUP=="2018F"))),
+                                                                           
+  TNO = c(length(which(Just_data_we_need$STA_FED_COHORT_GROUP=="2015F")),length(which(Just_data_we_need$STA_FED_COHORT_GROUP=="2016F")), length(which(Just_data_we_need$STA_FED_COHORT_GROUP=="2017F")),  length(which(Just_data_we_need$STA_FED_COHORT_GROUP=="2018F")) )
+  
+)
+
+vo.cohort = c("2015","2016","2017","2018")
+
+ColumnNames <- c("Variable values", "Training Set", "Testing Set", "Total Number in Data Set")
+
+CohortKable <- kable(df.cohort, col.names = ColumnNames, caption="Distribution of Cohort Values among Data Set")
+
+CohortKable
+
+```
+
+
+
+
+```{r,echo=FALSE}
+df.firstgen = data.frame(
+  vo.firstgen = c("First Generation Student", "Non-first generation student"),
+  
+  NOTR = c(length(which(trainingdata$FirstGen==1)), length(which(trainingdata$FirstGen==0))),
+  
+  NOTS = c(length(which(testingdata$FirstGen==1)), length(which(testingdata$FirstGen==0))),
+  
+  TNO = c(length(which(Just_data_we_need$FirstGen==1)),length(which(Just_data_we_need$FirstGen==0)))
+)
+
+ColumnNames <- c("Variable values", "Training Set", "Testing Set", "Total Number in Data Set")
+
+FirstGenKable <- kable(df.firstgen, col.names = ColumnNames, caption="Distribution of First Generation Status among Data Set")
+
+FirstGenKable
+
+
+```
+
+
+
+
+```{r,echo=FALSE}
+df.gender = data.frame(
+  vo.gender = c("Men", "Women"),
+  NOTR = c(length(which(trainingdata$GENDER=="M")), length(which(trainingdata$GENDER=="F"))),
+  
+  NOTS = c(length(which(testingdata$GENDER=="M")), length(which(testingdata$GENDER=="F"))),
+  
+  TNO = c(length(which(Just_data_we_need$GENDER=="M")),length(which(Just_data_we_need$GENDER=="F")))
+)
+
+ColumnNames <- c("Variable values", "Training Set", "Testing Set", "Total Number in Data Set")
+
+GenderKable <- kable(df.gender, col.names = ColumnNames, caption="Frequency of Gender among Data Set")
+
+GenderKable
+```
+
+\break
+
+
+
+
+
+
+
+```{r,echo=FALSE}
+df.race = data.frame(vo.race = c("White", "Native American", "Asian", "Black", "Hawaiian" , "Hispanic" , "Two or More" , "Unknown") , NOTS = c(length(which(trainingdata$RACE_ETHNIC_DESC=="White")),length(which(trainingdata$RACE_ETHNIC_DESC=="American Indian")),length(which(trainingdata$RACE_ETHNIC_DESC=="Asian")),length(which(trainingdata$RACE_ETHNIC_DESC=="Black or African American")),length(which(trainingdata$RACE_ETHNIC_DESC=="Hawaiian/Pacific Islander")),length(which(trainingdata$RACE_ETHNIC_DESC=="Hispanic/Latino")),length(which(trainingdata$RACE_ETHNIC_DESC=="Two or More Races")),length(which(trainingdata$RACE_ETHNIC_DESC=="Unknown"))) , NOTS =c(length(which(testingdata$RACE_ETHNIC_DESC=="White")),length(which(testingdata$RACE_ETHNIC_DESC=="American Indian")),length(which(testingdata$RACE_ETHNIC_DESC=="Asian")),length(which(testingdata$RACE_ETHNIC_DESC=="Black or African American")),length(which(testingdata$RACE_ETHNIC_DESC=="Hawaiian/Pacific Islander")),length(which(testingdata$RACE_ETHNIC_DESC=="Hispanic/Latino")),length(which(testingdata$RACE_ETHNIC_DESC=="Two or More Races")),length(which(testingdata$RACE_ETHNIC_DESC=="Unknown"))) , TNO = c(length(which(Just_data_we_need$RACE_ETHNIC_DESC=="White")),length(which(Just_data_we_need$RACE_ETHNIC_DESC=="American Indian")),length(which(Just_data_we_need$RACE_ETHNIC_DESC=="Asian")),length(which(Just_data_we_need$RACE_ETHNIC_DESC=="Black or African American")),length(which(Just_data_we_need$RACE_ETHNIC_DESC=="Hawaiian/Pacific Islander")),length(which(Just_data_we_need$RACE_ETHNIC_DESC=="Hispanic/Latino")),length(which(Just_data_we_need$RACE_ETHNIC_DESC=="Two or More Races")),length(which(Just_data_we_need$RACE_ETHNIC_DESC=="Unknown"))))
+
+
+ColumnNames <- c("Variable values", "Training Set", "Testing Set", "Total Number in Data Set")
+
+RaceKable <- kable(df.race, col.names = ColumnNames,caption="Distribution of Races among Data Set")
+
+RaceKable
+
+```
+
+
+
+
+```{r,echo=FALSE}
+df.lat = data.frame(vo.lat = c(0,1,2,3),NOTR = c(length(which(trainingdata$LAT==0)),length(which(trainingdata$LAT==1)),length(which(trainingdata$LAT==2)),length(which(trainingdata$LAT==3))),NOTS = c(length(which(testingdata$LAT==0)),length(which(testingdata$LAT==1)),length(which(testingdata$LAT==2)),length(which(testingdata$LAT==3))),TNO = c(length(which(Just_data_we_need$LAT==0)),length(which(Just_data_we_need$LAT==1)),length(which(Just_data_we_need$LAT==2)),length(which(Just_data_we_need$LAT==3))))
+
+ColumnNames <- c("Variable values", "Training Set", "Testing Set", "Total Number in Data Set")
+
+Latkable <- kable(df.lat, col.names = ColumnNames, caption="Distribution of Level of Academic Difficulty among Data Set")
+
+Latkable
+
+```
+
+
+
+
+```{r,echo=FALSE}
+
+TRsummary <- summary(trainingdata$IFAF_P_AGI)
+TEsummary <- summary(testingdata$IFAF_P_AGI)
+
+
+  df.agi=data.frame(
+  VO = c("Min", "1st Quartile", "Median", "Mean", "3rd Quartile", "Max", "Number of Observations"),
+  NOTR = c(-90.537,4.498, 8.838, 10.184,13.445,85.113, length(trainingdata$IFAF_P_AGI)),
+  NOTS = c(0.000,6.097,9.726,11.431,14.574,79.262,length(testingdata$IFAF_P_AGI)),
+  TNO = c(-90.537,4.824,9.005,10.466,13.605,85.113, length(Just_data_we_need$IFAF_P_AGI))
+  )
+  
+ColumnNames <- c("Summary Statistics", "Training Set", "Testing Set", "Total Number in Data Set")
+
+ColumnNames <- c("Variable values", "Number Training Set", "Number in Testing Set", "Total Number in Data Set")
+
+AGIKable <- kable(df.agi, col.names = ColumnNames, caption="Distribution of Gross Family Income Values among Data Set")
+
+AGIKable
+```
+
+
+
+
+```{r,echo=FALSE}
+
+TRsummary <- summary(trainingdata$STS)
+TEsummary <- summary(testingdata$STS)
+
+
+  df.sts=data.frame(
+  VO = c("Min", "1st Quartile", "Median", "Mean", "3rd Quartile", "Max", "Number of Observations"),
+  NOTR = c(780,1030,1110,1123,1210,1570, length(trainingdata$STS)),
+  NOTS = c(710,1040,1120,1137,1210,1600, length(testingdata$STS)),
+  TNO = c(710,1030,1110,1127,1210,1600,length(Just_data_we_need$`Standardized test (New Sat) (without Formula`))
+  )
+  
+ColumnNames <- c("Summary Statistics", "Training Set", "Testing Set", "Total Number in Data Set")
+
+STSKable <- kable(df.sts, col.names = ColumnNames, caption="Distribution of Standardized Test Scores among Data Set")
+
+STSKable
+
+
+```
